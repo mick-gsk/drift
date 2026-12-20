@@ -280,3 +280,58 @@ class TestOutcomeTracker:
         assert len(archive_lines) == 1
         assert json.loads(archive_lines[0])["fingerprint"] == "old1"
         assert not path.with_suffix(".archive.pending.json").exists()
+
+
+class TestConcurrentResolve:
+    """Two trackers on one file must not lose each other's resolutions (#502, #444)."""
+
+    @pytest.mark.xfail(
+        strict=True,
+        reason="resolve() rewrites the whole file from a snapshot with no lock (#444)",
+    )
+    def test_concurrent_resolve_does_not_lose_outcomes(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import threading
+
+        path = tmp_path / ".drift" / "outcomes.jsonl"
+        seed = OutcomeTracker(path)
+        findings = [_make_finding(fqn=f"pkg.mod.fn{i}") for i in range(4)]
+        for finding in findings:
+            seed.record(finding)
+        fps = [compute_fingerprint(f) for f in findings]
+
+        # Hold both trackers after their reads so each rewrites from the same snapshot.
+        barrier = threading.Barrier(2, timeout=10)
+        original_load = OutcomeTracker.load
+
+        def load_then_wait(self: OutcomeTracker):
+            outcomes = original_load(self)
+            barrier.wait()
+            return outcomes
+
+        monkeypatch.setattr(OutcomeTracker, "load", load_then_wait)
+
+        tracker_a = OutcomeTracker(path)
+        tracker_b = OutcomeTracker(path)
+        errors: list[BaseException] = []
+
+        def run(tracker: OutcomeTracker, still_present: set[str]) -> None:
+            try:
+                tracker.resolve(still_present)
+            except BaseException as exc:  # surfaced below, not swallowed
+                errors.append(exc)
+
+        threads = [
+            threading.Thread(target=run, args=(tracker_a, {fps[2], fps[3]})),
+            threading.Thread(target=run, args=(tracker_b, {fps[0], fps[1]})),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=20)
+
+        assert not errors
+        monkeypatch.undo()
+        resolved = {o.fingerprint for o in OutcomeTracker(path).load() if o.resolved_at}
+        assert resolved == set(fps), "a concurrent resolve() overwrote another run's update"
