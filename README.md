@@ -1,22 +1,22 @@
-﻿<div align="center">
-
-<img src="https://raw.githubusercontent.com/mick-gsk/drift/main/docs/assets/banner.svg" alt="drift — steer your agent before it ships" width="900">
-
 # Drift
 
-**Your agent is about to build it twice. Drift tells it first.**
+Drift warns Claude Code when a function already exists under a different name.
+If your agent is about to build it twice, the warning points to the original file and line.
+You can also scan a repository from the [command line](#the-cli).
 
-```bash
+## Install in Claude Code
+
+Run these commands inside Claude Code:
+
+```text
 /plugin marketplace add mick-gsk/drift
 /plugin install drift@drift
 ```
 
-<img src="https://raw.githubusercontent.com/mick-gsk/drift/main/demos/guard.gif" alt="A Go function named ValidateToken is written; drift tells the agent that validate_token already exists in a Python file" width="900">
-
-<sub>Not a mock-up — `bash demos/guard-in-30-seconds.sh` runs exactly this on your machine, in under a second.</sub>
-
 Restart Claude Code, then run `/drift:doctor` — it checks the install and, from
 the index it just built, names what is already defined twice in your repository:
+
+Example output:
 
 ```text
 [x] index holds 1128 file(s)
@@ -25,8 +25,29 @@ the index it just built, names what is already defined twice in your repository:
   - _finding_key: scripts/ecosystem_check.py, scripts/triage_findings.py, src/drift/incremental.py
 ```
 
-Those two lines are the whole
-install: the guard imports nothing but the standard library and runs from the
+## Try the guard without Claude Code
+
+You need Git, Bash and Python 3.11+ available as `python3`. On Windows, use Git Bash
+with a Windows-style temporary path. If your interpreter is named `python`,
+run these lines in Git Bash before the demo:
+
+```bash
+function python3() { python "$@"; }
+export -f python3
+export TMPDIR="$(pwd -W)"
+```
+
+```bash
+git clone https://github.com/mick-gsk/drift.git
+cd drift
+bash demos/guard-in-30-seconds.sh
+```
+
+Look for **`ValidateToken` already exists as `validate_token`**. The [demo script](demos/guard-in-30-seconds.sh)
+indexes a temporary Python project and then adds a Go function. The name match gives
+you a place to look. Check the implementation before deciding to reuse it.
+
+The guard imports nothing but the standard library and runs from the
 plugin itself, so there is no `pip install`, no dependency to resolve and
 nothing to configure. It writes **nothing into your repositories** — the index
 lives in your cache (`~/.cache/drift`), keyed by repository path, because a
@@ -41,31 +62,8 @@ in one index — a name defined in Python is found from TypeScript, because
 `validate_token`, `validateToken` and `ValidateToken` all normalise to the same
 thing. Other languages pass through untouched.
 
-<!-- Re-enable once GitHub Actions is unlocked (billing) — runs currently fail before starting, which renders a misleading red badge:
-[![CI](https://github.com/mick-gsk/drift/actions/workflows/ci.yml/badge.svg)](https://github.com/mick-gsk/drift/actions/workflows/ci.yml)
--->
-[![Drift Score](https://img.shields.io/badge/drift%20score-0.41%20(C)-yellow?style=flat)](benchmark_results/drift_self.json)
-[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/mick-gsk/drift/main/.github/badges/coverage.json)](https://github.com/mick-gsk/drift/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/drift-analyzer?cacheSeconds=300)](https://pypi.org/project/drift-analyzer/)
-[![PyPI Downloads](https://static.pepy.tech/badge/drift-analyzer/month)](https://pepy.tech/project/drift-analyzer)
-[![Python versions](https://img.shields.io/pypi/pyversions/drift-analyzer)](https://pypi.org/project/drift-analyzer/)
-[![GitHub Stars](https://img.shields.io/github/stars/mick-gsk/drift?style=flat)](https://github.com/mick-gsk/drift/stargazers)
-[![License](https://img.shields.io/github/license/mick-gsk/drift)](LICENSE)
-[![Discussions](https://img.shields.io/github/discussions/mick-gsk/drift)](https://github.com/mick-gsk/drift/discussions)
 
-> **GitHub Actions is paused on this account**, so there is no CI badge to show
-> and pull requests will not get an automated run. That is a billing state, not
-> a verdict on the code: the suite is green locally, and `make check` runs the
-> same lint, types, tests and self-analysis CI would. Contributions are welcome
-> as usual — say so in the PR and the checks get run by hand.
-
-[Docs](https://mick-gsk.github.io/drift/) · [Quick Start](https://mick-gsk.github.io/drift/getting-started/quickstart/) · [Playground](https://mick-gsk.github.io/drift/playground/) · [Benchmarking](https://mick-gsk.github.io/drift/benchmarking/) · [Trust & Limitations](https://mick-gsk.github.io/drift/trust-evidence/) · [Community](https://github.com/mick-gsk/drift/discussions)
-
-**Using AI coding tools?** [Start here](examples/vibe-coding/README.md) · **CI & team rollout?** [Team rollout guide](https://mick-gsk.github.io/drift/getting-started/team-rollout/) · **Benchmarks & evidence?** [Study](docs/STUDY.md)
-
-</div>
-
----
+[Watch the demo](demos/guard.gif) · [Team rollout](examples/vibe-coding/README.md) · [Benchmark study](docs/STUDY.md)
 
 ## What it actually says
 
@@ -722,7 +720,7 @@ Full methodology: [Benchmarking & Trust](https://mick-gsk.github.io/drift/benchm
 
 ---
 
-## � What drift is — and what it is not
+## What drift is — and what it is not
 
 **Drift detects architectural erosion:** structural patterns that accumulate silently across
 many commits and that static analysis, linters, and type checkers cannot see because they
